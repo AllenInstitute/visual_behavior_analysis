@@ -104,7 +104,33 @@ def load_glm_model_fit_results(ophys_experiment_id):
     results = pd.read_hdf(os.path.join(fits_dir, filename[0]), key='df', index_col=0)
     # dropouts
     filename = [file for file in os.listdir(fits_dir) if str(ophys_experiment_id) in file and 'dropouts.pkl' in file]
-    dropouts = pd.read_pickle(os.path.join(fits_dir, filename[0]))
+    # compat shim: dropouts.pkl contains xarray objects pickled with an older xarray
+    # where PandasIndexingAdapter was named PandasIndexAdapter
+    try:
+        import xarray.core.indexing as _xr_indexing
+        if not hasattr(_xr_indexing, 'PandasIndexAdapter') and hasattr(_xr_indexing, 'PandasIndexingAdapter'):
+            _xr_indexing.PandasIndexAdapter = _xr_indexing.PandasIndexingAdapter
+    except ImportError:
+        pass
+    # compat shim 2: older xarray pickles carry a '_file_obj' slot that newer
+    # xarray removed (renamed '_close'); ignore it while unpickling
+    _mixin, _orig_setattr = None, None
+    try:
+        from xarray.core.common import AttrAccessMixin as _mixin
+        _orig_setattr = _mixin.__setattr__
+
+        def _compat_setattr(self, name, value):
+            if name == '_file_obj':
+                return
+            _orig_setattr(self, name, value)
+        _mixin.__setattr__ = _compat_setattr
+    except ImportError:
+        pass
+    try:
+        dropouts = pd.read_pickle(os.path.join(fits_dir, filename[0]))
+    finally:
+        if _mixin is not None:
+            _mixin.__setattr__ = _orig_setattr
 
     return cell_results_df, results, dropouts
 

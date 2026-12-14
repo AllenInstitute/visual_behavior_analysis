@@ -113,6 +113,12 @@ def _stats_suffix_for_table(stats_table):
     return '_mlm.csv'
 
 
+def _gated_to_csv(df, path, **kwargs):
+    """Write df to path only if it is a composite destination (see utils.should_save_output)."""
+    if utils.should_save_output(path):
+        df.to_csv(path, **kwargs)
+
+
 def _resolve_stats_dir(save_dir, stats_dir, folder):
     """Return the directory a panel should write its stats CSVs into, or None.
 
@@ -126,9 +132,13 @@ def _resolve_stats_dir(save_dir, stats_dir, folder):
     - neither: return None (nothing is written).
     """
     if stats_dir is not None:
+        if not utils.should_save_output(stats_dir):
+            return None
         os.makedirs(stats_dir, exist_ok=True)
         return stats_dir
     if save_dir is not None:
+        if not utils.should_save_output(folder):
+            return None
         out = os.path.join(save_dir, folder)
         os.makedirs(out, exist_ok=True)
         return out
@@ -3475,6 +3485,8 @@ def save_over_time_stats_data_dictionary(figures_dir=None,
 
     df = pd.DataFrame(rows, columns=['section', 'name', 'description'])
     path = os.path.join(figures_dir, filename)
+    if not utils.should_save_output(path):
+        return None
     df.to_csv(path, index=False)
     return path
 
@@ -4035,11 +4047,11 @@ def plot_metric_across_cohorts_area_depth(metrics_table, metric,  ylabel, plot_t
         utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(filename))
         try:
             stats_suffix = _stats_suffix_for_table(combined_stats)
-            combined_stats.to_csv(os.path.join(save_dir, folder, _clean_filename(filename + stats_suffix)))
+            _gated_to_csv(combined_stats, os.path.join(save_dir, folder, _clean_filename(filename + stats_suffix)))
             # save descriptive stats
             cols_to_groupby = ['cell_type', 'experience_level']
             stats = get_descriptive_stats_for_metric(data, metric, cols_to_groupby)
-            stats.to_csv(os.path.join(save_dir, folder, _clean_filename(filename + '_values.csv')))
+            _gated_to_csv(stats, os.path.join(save_dir, folder, _clean_filename(filename + '_values.csv')))
         except BaseException:
             print('STATS DID NOT SAVE FOR', metric, 'experience_level')
     return ax
@@ -4296,11 +4308,11 @@ def plot_experience_modulation_index(metric_data, event_type, hue=None, plot_typ
         utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(filename))
         try:
             stats_suffix = _stats_suffix_for_table(combined_stats)
-            combined_stats.to_csv(os.path.join(save_dir, folder, _clean_filename(filename + stats_suffix)))
+            _gated_to_csv(combined_stats, os.path.join(save_dir, folder, _clean_filename(filename + stats_suffix)))
             # save descriptive stats
             cols_to_groupby = ['cell_type', 'experience_level']
             stats = get_descriptive_stats_for_metric(data, metric, cols_to_groupby)
-            stats.to_csv(os.path.join(save_dir, folder, _clean_filename(filename + '_values.csv')))
+            _gated_to_csv(stats, os.path.join(save_dir, folder, _clean_filename(filename + '_values.csv')))
         except BaseException:
             print('STATS DID NOT SAVE FOR', metric, hue)
 
@@ -4742,7 +4754,7 @@ def plot_experience_modulation_index_depth_heatmap_by_cell_type(metrics_table, e
         filename = _clean_filename('experience_modulation_heatmap_by_cell_type_' + groupby_col + '_' + event_type + suffix)
         utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(filename))
         try:
-            stats_table.to_csv(os.path.join(save_dir, folder, _clean_filename(filename + '_ttest.csv')), index=False)
+            _gated_to_csv(stats_table, os.path.join(save_dir, folder, _clean_filename(filename + '_ttest.csv')), index=False)
         except BaseException:
             print('STATS TABLE DID NOT SAVE FOR', metric)
     return heat_axes, stats_table
@@ -4891,7 +4903,7 @@ def plot_experience_modulation_index_depth_heatmap_by_comparison(metrics_table, 
         filename = _clean_filename('experience_modulation_heatmap_by_comparison_' + groupby_col + '_' + event_type + suffix)
         utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(filename))
         try:
-            stats_table.to_csv(os.path.join(save_dir, folder, _clean_filename(filename + '_ttest.csv')), index=False)
+            _gated_to_csv(stats_table, os.path.join(save_dir, folder, _clean_filename(filename + '_ttest.csv')), index=False)
         except BaseException:
             print('STATS TABLE DID NOT SAVE FOR', metric)
     return axes, stats_table
@@ -5984,7 +5996,7 @@ def plot_bidirectional_metric_heatmap_area_and_depth_by_cell_type(
         filename = _clean_filename('bidirectional_metric_heatmap_area_and_depth_' + metric + suffix)
         utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(filename))
         stats_suffix = _stats_suffix_for_table(stats_table)
-        stats_table.to_csv(os.path.join(save_dir, folder, _clean_filename(filename + stats_suffix)), index=False)
+        _gated_to_csv(stats_table, os.path.join(save_dir, folder, _clean_filename(filename + stats_suffix)), index=False)
 
     return heat_axes, stats_table
 
@@ -6381,6 +6393,8 @@ def plot_correlation_of_behavior_and_cell_metrics(behavior_metrics, cell_metrics
         data = metric_data.groupby(['behavior_session_id', 'experience_level', 'cell_type']).mean()[metrics].reset_index()
 
     # Plot
+    cell_types = utils.get_cell_types()
+    experience_colors = utils.get_experience_level_colors()
     figsize = (15, 4)
     fig, ax = plt.subplots(1, 3, figsize=figsize)
     for i, cell_type in enumerate(cell_types):
@@ -8165,11 +8179,11 @@ def plot_behavior_metric_by_experience_horiz(stats, metric, title='', xlabel='',
     if save_dir:
         if plot_stats:
             stats_suffix = _stats_suffix_for_table(stats_table)
-            stats_table.to_csv(os.path.join(save_dir, folder, _clean_filename(stats_filename + stats_suffix)))
+            _gated_to_csv(stats_table, os.path.join(save_dir, folder, _clean_filename(stats_filename + stats_suffix)))
         # save metric values
         cols_to_groupby = ['experience_level']
         descriptive_stats = get_descriptive_stats_for_metric(data, metric, cols_to_groupby)
-        descriptive_stats.to_csv(os.path.join(save_dir, folder, _clean_filename(stats_filename + '_values.csv')))
+        _gated_to_csv(descriptive_stats, os.path.join(save_dir, folder, _clean_filename(stats_filename + '_values.csv')))
     return ax
 
 
@@ -8593,7 +8607,7 @@ def plot_prior_exposures_to_image_set_before_platform_ophys_sessions_horiz(platf
     if save_dir:
         # save stats
         stats = exposures.groupby(['experience_level']).describe()[['prior_exposures_to_image_set']]
-        stats.to_csv(os.path.join(save_dir, folder, _clean_filename('stimulus_exposures_before_platform_expts_values.csv')))
+        _gated_to_csv(stats, os.path.join(save_dir, folder, _clean_filename('stimulus_exposures_before_platform_expts_values.csv')))
 
 def plot_total_stimulus_exposures(behavior_sessions, save_dir=None, stats_dir=None, folder='stimulus_history', suffix='', ax=None):
     """
@@ -10196,7 +10210,7 @@ def _plot_coding_score_by_hue(results_pivoted, hue, hue_order, palette,
                 utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(base))
             try:
                 stats_suffix = _stats_suffix_for_table(combined_stats)
-                combined_stats.to_csv(os.path.join(save_dir, folder,
+                _gated_to_csv(combined_stats, os.path.join(save_dir, folder,
                                                    _clean_filename(filename_stub + suffix + stats_suffix)))
             except BaseException:
                 print('STATS DID NOT SAVE FOR', filename_stub, cell_type_i)
@@ -10447,9 +10461,9 @@ def plot_variance_explained_for_matched_cells(results_pivoted, include_4x2_data=
             utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(base))
         try:
             stats_suffix = _stats_suffix_for_table(combined_stats)
-            combined_stats.to_csv(os.path.join(save_dir, folder, _clean_filename(base + stats_suffix)))
+            _gated_to_csv(combined_stats, os.path.join(save_dir, folder, _clean_filename(base + stats_suffix)))
             stats = get_descriptive_stats_for_metric(data, metric, ['cell_type', 'experience_level', 'matched'])
-            stats.to_csv(os.path.join(save_dir, folder, _clean_filename(base + '_values.csv')))
+            _gated_to_csv(stats, os.path.join(save_dir, folder, _clean_filename(base + '_values.csv')))
         except BaseException:
             print('STATS DID NOT SAVE FOR variance_explained_matched')
     return ax
@@ -10522,7 +10536,7 @@ def plot_dropout_summary_population(results, dropouts_to_show=['all-images', 'om
         base = 'dropout_summary' + ('' if plot_type == 'violinplot' else '_boxplot') + suffix
         if save_fig:
             utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(base))
-        descriptive.to_csv(os.path.join(save_dir, folder, _clean_filename(base + '_values.csv')))
+        _gated_to_csv(descriptive, os.path.join(save_dir, folder, _clean_filename(base + '_values.csv')))
     return ax
 
 
@@ -10702,7 +10716,7 @@ def plot_fraction_cells_coding_by_experience(
         if save_fig:
             utils.save_figure(fig, figsize, save_dir, folder, _clean_filename(base))
         try:
-            summary.to_csv(os.path.join(save_dir, folder, _clean_filename(base + '_values.csv')))
+            _gated_to_csv(summary, os.path.join(save_dir, folder, _clean_filename(base + '_values.csv')))
         except BaseException:
             print('STATS DID NOT SAVE FOR feature_coding_by_experience_level')
     return ax

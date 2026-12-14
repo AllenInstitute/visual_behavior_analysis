@@ -1596,7 +1596,7 @@ def get_summary_of_within_across_cluster_correlations(group):
                       'correlation_ratio': correlation_ratio})
 
 
-def get_umap_results(feature_matrix, cluster_meta, save_dir, suffix=''):
+def get_umap_results(feature_matrix, cluster_meta, save_dir=None, suffix=''):
     '''
     if umap results already exists in provided directory, load it. Otherwise generate and save.
     '''
@@ -1608,7 +1608,6 @@ def get_umap_results(feature_matrix, cluster_meta, save_dir, suffix=''):
         umap_df['cluster_id'] = cluster_meta['cluster_id'].values
         umap_df['cell_specimen_id'] = cluster_meta.index.values
         umap_df = umap_df.set_index('cell_specimen_id')
-        umap_df.to_hdf(umap_results_file, key='df')
     else:
         print('generating umap results')
         import umap

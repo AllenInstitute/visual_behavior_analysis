@@ -2382,7 +2382,7 @@ def plot_running_example_cell(example_sdf, cell_specimen_id, cell_type, rmi,
     if own_fig:
         plt.tight_layout()
         fig.subplots_adjust(wspace=0.4)
-        if save_dir is not None and save_name is not None:
+        if save_dir is not None and save_name is not None and utils.should_save_output(save_dir):
             fig.savefig(os.path.join(save_dir, save_name + '.png'), dpi=200, bbox_inches='tight')
             fig.savefig(os.path.join(save_dir, save_name + '.pdf'), bbox_inches='tight')
     return fig, (r, p)

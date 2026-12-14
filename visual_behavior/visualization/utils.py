@@ -35,7 +35,24 @@ def describe_df(df):
     print()
 
 
+# Only composite figures (and their stats) are written unless this is turned off:
+#   export VBA_SAVE_COMPOSITES_ONLY=0   -> save everything again
+COMPOSITES_ONLY = os.environ.get('VBA_SAVE_COMPOSITES_ONLY', '1') != '0'
+
+
+def should_save_output(path_or_folder):
+    """True if this output should be written (i.e. it belongs to a composite figure)."""
+    if not COMPOSITES_ONLY:
+        return True
+    if path_or_folder is None:
+        return False
+    parts = os.path.normpath(str(path_or_folder)).split(os.sep)
+    return any(p.startswith('composite') for p in parts)
+
+
 def save_figure(fig, figsize, save_dir, folder, fig_title, formats=['.png']):
+    if save_dir is None or not should_save_output(folder):
+        return  # skip individual panels; only composites are saved
     fig_dir = os.path.join(save_dir, folder)
     os.makedirs(fig_dir, exist_ok=True)
     filename = os.path.join(fig_dir, fig_title)
@@ -385,41 +402,6 @@ def get_stimulus_phase_color_map(as_rgb=False):
                 np.array([x for x in list(stimulus_phase_color_map[key])]) * 255).astype(np.uint8)
 
     return stimulus_phase_color_map
-
-def get_stimulus_phase_color_map(as_rgb=False):
-    session_number_colors = get_colors_for_session_numbers()
-    session_number_colors_GH = get_colors_for_session_numbers_GH()
-    white = np.array([1, 1, 1]).astype(np.uint8)
-
-    training_scale = 0.7
-    passive_scale = 0.4
-
-    stimulus_phase_color_map = {
-        'gratings_static_training': (0.4, 0.4, 0.4),
-        'gratings_flashed_training': (0.7, 0.7, 0.7),
-        'images_A_training': (session_number_colors[0] + (white - session_number_colors[0]) * training_scale),
-        'images_A_habituation_ophys': (session_number_colors[0] + (white - session_number_colors[0]) * training_scale),
-        'images_A_ophys': session_number_colors[0],
-        'images_A_passive_ophys': (session_number_colors[0] + (white - session_number_colors[0]) * passive_scale),
-        'images_B_training': (session_number_colors[3] + (white - session_number_colors[3]) * training_scale),
-        'images_B_habituation_ophys': (session_number_colors[3] + (white - session_number_colors[3]) * training_scale),
-        'images_B_ophys': session_number_colors[3],
-        'images_B_passive_ophys': (session_number_colors[3] + (white - session_number_colors[3]) * passive_scale),
-        'images_G_training': (session_number_colors_GH[0] + (white - session_number_colors_GH[0]) * training_scale),
-        'images_G_habituation_ophys': (session_number_colors_GH[0] + (white - session_number_colors_GH[0]) * training_scale),
-        'images_G_ophys': session_number_colors_GH[0],
-        'images_G_passive_ophys': (session_number_colors_GH[0] + (white - session_number_colors_GH[0]) * passive_scale),
-        'images_H_ophys': session_number_colors_GH[3],
-        'images_H_passive_ophys': (session_number_colors_GH[3] + (white - session_number_colors_GH[3]) * passive_scale),
-    }
-
-    if as_rgb:
-        for key in list(stimulus_phase_color_map.keys()):
-            stimulus_phase_color_map[key] = np.floor(
-                np.array([x for x in list(stimulus_phase_color_map[key])]) * 255).astype(np.uint8)
-
-    return stimulus_phase_color_map
-
 
 def get_session_type_color_map():
     colors = np.floor(np.array([list(x) for x in get_colors_for_session_numbers()]) * 255).astype(np.uint8)

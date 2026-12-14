@@ -7915,6 +7915,8 @@ def _save_tukey_all_pairwise_stats(stats_table, save_dir, folder, filename):
     the reference-cluster comparisons used elsewhere in the paper, so the README
     is saved alongside it to make the difference explicit."""
     stats_dir = os.path.join(save_dir, folder)
+    if not utils.should_save_output(stats_dir):
+        return
     if not os.path.exists(stats_dir):
         os.makedirs(stats_dir)
     stats_table.to_csv(os.path.join(stats_dir, filename + '_all_pairwise_stats.csv'), index=False)
@@ -9136,17 +9138,18 @@ def plot_significance_grid(df, rm_features=None, cre_lines=None, save_dir=None):
             plt.show()
             if save_dir:
                 filename = f'{rm_f}_{cre}_significance_grid'
-                utils.save_figure(fig, figsize, save_dir, fodler=folder, filename=filename, format=['png','.pdf']) 
+                utils.save_figure(fig, figsize, save_dir, folder, filename, formats=['.png', '.pdf'])
                 plt.close()
             # Save the plot
             folder = 'cluster_comparisons_pref_image'
-            filename = f'{rm_f}_{cre}_significance_table_with_color.pdf'
-            figname = os.path.join(save_dir, folder, filename)
-            fig.savefig(figname)
-            
-            filename = f'{rm_f}_{cre}_significance_table_with_color.png'
-            figname = os.path.join(save_dir, folder, filename)
-            fig.savefig(figname)
+            if save_dir and utils.should_save_output(folder):
+                filename = f'{rm_f}_{cre}_significance_table_with_color.pdf'
+                figname = os.path.join(save_dir, folder, filename)
+                fig.savefig(figname)
+
+                filename = f'{rm_f}_{cre}_significance_table_with_color.png'
+                figname = os.path.join(save_dir, folder, filename)
+                fig.savefig(figname)
             plt.close()
 
 
@@ -9557,6 +9560,8 @@ def plot_response_metrics_boxplot_by_cre(response_metrics, metric=None, cluster_
     # stats_dir (composite embedding) writes there directly; else fall back to save_dir.
     _stats_out = stats_dir if stats_dir is not None else (
         os.path.join(save_dir, 'response_metrics') if save_dir is not None else None)
+    if _stats_out is not None and not utils.should_save_output(_stats_out):
+        _stats_out = None
     if _stats_out is not None and len(_plotted) > 0:
         if not os.path.exists(_stats_out):
             os.makedirs(_stats_out)
