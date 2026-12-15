@@ -4628,8 +4628,9 @@ def get_cells_matched_in_3_familiar_active_sessions():
     limits to cells matched in the first 3 familiar active sessions
     and modifies "experience_level" column to include the familiar active session number (ex: Familiar 1, Familiar 2, etc)
     """
-    cache_dir = loading.get_sdk_cache_dir()
-    cache = VisualBehaviorOphysProjectCache.from_s3_cache(cache_dir=cache_dir)
+    # use the project-wide cache accessor (on Code Ocean: the attached /data/visual-behavior-ophys asset,
+    # never an S3 download into /data)
+    cache = loading._get_cache()
     experiment_table = cache.get_ophys_experiment_table()
     # remove 4x2 and GC6s
     experiment_table = experiment_table[(experiment_table.project_code != 'VisualBehaviorMultiscope4areasx2d')]
