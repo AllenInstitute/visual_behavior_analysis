@@ -8988,8 +8988,6 @@ def plot_behavior_performance_for_one_mouse(behavior_stats, mouse_id, metric, me
         ax.set_xlabel('Session number')
     ax.set_ylabel(ylabel)
     if save_dir:
-        if os.path.exists(os.path.join(save_dir, folder)) == False:
-            os.makedirs(os.path.join(save_dir, folder))
         utils.save_figure(fig, figsize, os.path.join(save_dir, folder), 'behavior_performance_over_time_'+method,
                         _clean_filename(metric+'_mouse_id_'+str(mouse_id)+'_'+hue))
     return ax
