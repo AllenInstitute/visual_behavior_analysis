@@ -42,12 +42,17 @@ def get_figures_save_dir():
 def get_schematics_dir():
     """Directory holding the schematic images used in the paper figures, one subfolder per figure
     (e.g. 'Figure 1', 'Figure 2').
-    Defaults to notebooks/platform_paper_figures/schematics in this repo.
+    On Code Ocean: the schematics data asset mounted at /data/visual_behavior_ophys_schematics.
+    Elsewhere: notebooks/platform_paper_figures/schematics in this repo.
     Set the VBA_SCHEMATICS_DIR environment variable to override the default path.
     """
-    # default: the schematics folder that ships with this repo, notebooks/platform_paper_figures/schematics
-    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    default = os.path.join(repo_root, 'notebooks', 'platform_paper_figures', 'schematics')
+    if _on_code_ocean():
+        # schematics data asset attached to the capsule
+        default = '/data/visual_behavior_ophys_schematics'
+    else:
+        # default: the schematics folder that ships with this repo, notebooks/platform_paper_figures/schematics
+        repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        default = os.path.join(repo_root, 'notebooks', 'platform_paper_figures', 'schematics')
     return os.environ.get('VBA_SCHEMATICS_DIR', default)
 
 def get_platform_analysis_cache_dir():

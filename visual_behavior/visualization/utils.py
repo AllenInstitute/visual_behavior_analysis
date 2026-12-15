@@ -47,7 +47,8 @@ def should_save_output(path_or_folder):
     if path_or_folder is None:
         return False
     parts = os.path.normpath(str(path_or_folder)).split(os.sep)
-    return any(p.startswith('composite') for p in parts)
+    # image_sets (figure_1_main) are also written: graphical_abstract reads them back in
+    return any(p.startswith('composite') or p == 'image_sets' for p in parts)
 
 
 def save_figure(fig, figsize, save_dir, folder, fig_title, formats=['.png']):
