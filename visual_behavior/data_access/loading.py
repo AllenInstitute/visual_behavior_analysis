@@ -64,36 +64,51 @@ def get_platform_analysis_cache_dir():
 
 def get_sdk_cache_dir():
     """
-    Directory for the AllenSDK S3 cache (manifest, NWB files, project metadata).
+    Directory for the AllenSDK VisualBehaviorOphysProjectCache (manifest, NWB files, project metadata).
     Set the VBA_SDK_CACHE_DIR environment variable to override the default path.
-    Defaults to a 'visual_behavior_sdk_cache' subdirectory of the platform
-    analysis cache dir, so setting VBA_CACHE_DIR alone is usually sufficient.
+
+    On Code Ocean this is /data/, the parent of the attached 'Allen Brain Observatory - Visual Behavior
+    Ophys' data asset mounted at /data/visual-behavior-ophys (the AllenSDK appends the project name).
+    Off Code Ocean it defaults to a 'visual_behavior_sdk_cache' subdirectory of the platform analysis
+    cache dir.
     """
     if _on_code_ocean():
-        # /data is read-only on Code Ocean, so any S3 download goes to scratch space
-        default = os.path.join('/scratch' if os.path.isdir('/scratch') else '/tmp', 'visual_behavior_sdk_cache')
+        default = '/data/'
     else:
         default = os.path.join(get_platform_analysis_cache_dir(), 'visual_behavior_sdk_cache')
     return os.environ.get('VBA_SDK_CACHE_DIR', default)
 
 def _get_cache():
     """
-    Get the VisualBehaviorOphysProjectCache, trying local static cache first,
-    then falling back to S3 cache (which will download data if needed).
-    On Code Ocean the local cache is the Allen VBO S3 dataset asset mounted at
-    /data/visual-behavior-ophys (cache_dir = /data/).
+    Get the VisualBehaviorOphysProjectCache.
+
+    On Code Ocean, ONLY the static local cache at get_sdk_cache_dir() (default /data/, i.e. the
+    asset mounted at /data/visual-behavior-ophys) is used. There is no S3 download fallback, so a
+    reproducible run always uses the attached, versioned copy of the dataset; if that asset is not
+    attached or cannot be opened, a RuntimeError is raised instead of silently downloading.
+
+    Off Code Ocean, the static cache in get_platform_analysis_cache_dir() is tried first, falling back
+    to the S3 cache in get_sdk_cache_dir() (which downloads data as needed).
 
     Returns:
         VisualBehaviorOphysProjectCache instance
     """
+    cache_dir = get_sdk_cache_dir()
+    if _on_code_ocean():
+        try:
+            return bpc.from_local_cache(cache_dir=cache_dir, use_static_cache=True)
+        except Exception as e:
+            raise RuntimeError(
+                f"Could not open the AllenSDK static cache at {cache_dir} "
+                f"(expected the Visual Behavior Ophys data asset at {os.path.join(cache_dir, 'visual-behavior-ophys')}). "
+                "Attach that asset to the capsule; S3 download is disabled on Code Ocean."
+            ) from e
+    # off Code Ocean: unchanged behavior (local platform cache dir, then S3 download into the SDK cache dir)
     try:
-        platform_cache_dir = get_platform_analysis_cache_dir()
-        cache = bpc.from_local_cache(cache_dir=platform_cache_dir, use_static_cache=True)
+        return bpc.from_local_cache(cache_dir=get_platform_analysis_cache_dir(), use_static_cache=True)
     except Exception:
-        cache_dir = get_sdk_cache_dir()
         os.makedirs(cache_dir, exist_ok=True)
-        cache = bpc.from_s3_cache(cache_dir=cache_dir)
-    return cache
+        return bpc.from_s3_cache(cache_dir=cache_dir)
 
 def get_analysis_files_dir():
     return os.path.join(get_platform_analysis_cache_dir(), 'visual_behavior_ophys_analysis_files')
