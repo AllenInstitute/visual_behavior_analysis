@@ -12,29 +12,45 @@ import visual_behavior.data_access.pre_post_conditions as conditions
 
 
 # Accessing Lims Database
-try:
-    lims_dbname = os.environ["LIMS_DBNAME"]
-    lims_user = os.environ["LIMS_USER"]
-    lims_host = os.environ["LIMS_HOST"]
-    lims_password = os.environ["LIMS_PASSWORD"]
-    lims_port = os.environ["LIMS_PORT"]
+class _NoLimsConnection:
+    """Placeholder used when LIMS credentials are not configured (e.g. on Code Ocean or for
+    external users). Importing this module stays silent; calling a function that needs the
+    internal AIBS database raises a clear error instead."""
+    def __getattr__(self, name):
+        raise RuntimeError(
+            "This function requires access to the internal AIBS LIMS database. Set the LIMS_DBNAME, "
+            "LIMS_USER, LIMS_HOST, LIMS_PASSWORD and LIMS_PORT environment variables to use it.")
 
-    lims_engine = PostgresQueryMixin(
-        dbname=lims_dbname,
-        user=lims_user,
-        host=lims_host,
-        password=lims_password,
-        port=lims_port
-    )
 
-    # building querys
-    mixin = lims_engine
+if "LIMS_DBNAME" not in os.environ:
+    # no LIMS configured: expected outside the Allen Institute network, so don't warn on import
+    lims_engine = mixin = _NoLimsConnection()
+else:
+    try:
+        lims_dbname = os.environ["LIMS_DBNAME"]
+        lims_user = os.environ["LIMS_USER"]
+        lims_host = os.environ["LIMS_HOST"]
+        lims_password = os.environ["LIMS_PASSWORD"]
+        lims_port = os.environ["LIMS_PORT"]
 
-except Exception as e:
-    warn_string = 'failed to set up LIMS/mtrain credentials\n{}\n\n \
-        internal AIBS users should set up environment variables \
-        appropriately\nfunctions requiring database access will fail'.format(e)
-    warnings.warn(warn_string)
+        lims_engine = PostgresQueryMixin(
+            dbname=lims_dbname,
+            user=lims_user,
+            host=lims_host,
+            password=lims_password,
+            port=lims_port
+        )
+
+        # building querys
+        mixin = lims_engine
+
+    except Exception as e:
+        # LIMS partially configured: warn internal users that the setup is incomplete
+        lims_engine = mixin = _NoLimsConnection()
+        warn_string = ('failed to set up LIMS/mtrain credentials\n{}\n\n'
+                       'internal AIBS users should set up environment variables appropriately\n'
+                       'functions requiring database access will fail').format(e)
+        warnings.warn(warn_string)
 
 
 ### ID TYPES ###      # noqa: E266
